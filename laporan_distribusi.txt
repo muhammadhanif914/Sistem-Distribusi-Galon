@@ -1,0 +1,43 @@
+╔══════════════════════════════════════════════════════════════╗
+║              LAPORAN DISTRIBUSI PUSAT GALON                  ║
+╠══════════════════════════════════════════════════════════════╣
+║ Waktu Generate: 2025-11-30T01:32:49                        ║
+╚══════════════════════════════════════════════════════════════╝
+
+== RINGKASAN DISTRIBUSI ==
+Total Stok Baru di Gudang    : 1350 unit
+Total Stok Bekas Terkumpul   : 0 unit
+Pesanan Pending              : 3 pesanan
+Transaksi Selesai            : 1 transaksi
+
+== DETAIL STOK GUDANG ==
+ID 1 | Tutup Galon A (Tutup)
+  - Stok Baru: 100 | Bekas: 0 | Pecah: 0 | Harga: Rp 0.0
+
+ID 2 | Galon 19L (Galon)
+  - Stok Baru: 50 | Bekas: 0 | Pecah: 0 | Harga: Rp 0.0
+
+ID 3 | 1 (tutup bekas)
+  - Stok Baru: 100 | Bekas: 0 | Pecah: 0 | Harga: Rp 0.0
+
+ID 4 | sdg (tutup)
+  - Stok Baru: 1000 | Bekas: 0 | Pecah: 0 | Harga: Rp 0.0
+
+ID 5 | 1 (tutup)
+  - Stok Baru: 100 | Bekas: 0 | Pecah: 0 | Harga: Rp 10000.0
+
+== RIWAYAT TRANSAKSI DISTRIBUSI ==
+Transaksi 1 | toko | Selesai
+  - Barang ID: 1 | Jumlah: 10 | Waktu: 2025-11-26T04:54:12
+
+Transaksi 2 | hanif | Pending
+  - Barang ID: 1 | Jumlah: 10 | Waktu: 2025-11-26T22:50:21
+
+Transaksi 3 | hanif | Pending
+  - Barang ID: 4 | Jumlah: 1000 | Waktu: 2025-11-27T10:03:05
+
+Transaksi 4 | toko | Pending
+  - Barang ID: 1 | Jumlah: 10 | Waktu: 2025-11-30T01:29:59
+
+== AKHIR LAPORAN ==
+Laporan distribusi berhasil di-generate.

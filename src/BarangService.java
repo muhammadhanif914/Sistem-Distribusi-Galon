@@ -1,10 +1,10 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.PrintWriter;
 import java.io.IOException;
 
 public class BarangService implements Subject {
@@ -13,14 +13,16 @@ public class BarangService implements Subject {
     private ArrayList<Barang> listBarang = new ArrayList<>();
     private int nextId = 1;
     private List<Observer> observers = new ArrayList<>();
+    private static final int LOW_STOCK_THRESHOLD = 5;
 
     private BarangService() {
         // coba load dari file; jika tidak ada data, isi contoh
         boolean loaded = loadFromFile();
-        if (!loaded) {
-            tambahBarang("Tutup Galon A", "Tutup", 100);
-            tambahBarang("Galon 19L", "Galon", 50);
-            // simpan initial data
+        if (!loaded || listBarang.isEmpty()) {
+            // Seed default dataset when no file exists
+            seedDefaultTutupIfMissing();
+            // Tambah contoh galon kosong untuk variasi
+            tambahBarang("Galon 19L Standar", "Galon", 50, 80.0);
             saveToFile();
         }
     }
@@ -32,13 +34,22 @@ public class BarangService implements Subject {
         return instance;
     }
 
-    public Barang tambahBarang(String nama, String jenis, int stokBaru) {
-        Barang b = new Barang(nextId++, nama, jenis, stokBaru, 0, 0);
+    public Barang tambahBarang(String nama, String jenis, int stokBaru, double harga) {
+        Barang b = new Barang(nextId++, nama, jenis, stokBaru, harga);
         listBarang.add(b);
         System.out.println("Barang berhasil ditambahkan! ID = " + b.getId());
         notifyObservers("barang_tambah", b);
         saveToFile();
         return b;
+    }
+
+    public boolean updateHarga(int id, double hargaBaru) {
+        Barang b = cariBarang(id);
+        if (b == null) return false;
+        b.setHarga(hargaBaru);
+        notifyObservers("harga_update", b);
+        saveToFile();
+        return true;
     }
 
     public void tampilkanBarang() {
@@ -53,8 +64,26 @@ public class BarangService implements Subject {
                     " | Jenis: " + b.getJenis() +
                     " | Stok Baru: " + b.getStokBaru() +
                     " | Stok Bekas: " + b.getStokBekas() +
-                    " | Stok Pecah: " + b.getStokPecah());
+                    " | Stok Pecah: " + b.getStokPecah() +
+                    " | Harga: " + b.getHarga());
         }
+    }
+
+    // tampilkan hanya barang yang masih punya stok baru (tersedia)
+    public void tampilkanBarangTersedia() {
+        System.out.println("\n=== BARANG TERSEDIA (Stok Baru > 0) ===");
+        boolean any = false;
+        for (Barang b : listBarang) {
+            if (b.getStokBaru() > 0) {
+                any = true;
+                System.out.println("ID: " + b.getId() +
+                        " | Nama: " + b.getNama() +
+                        " | Jenis: " + b.getJenis() +
+                        " | Stok Baru: " + b.getStokBaru() +
+                        " | Harga: " + b.getHarga());
+            }
+        }
+        if (!any) System.out.println("Tidak ada barang baru tersedia saat ini.");
     }
 
     public Barang cariBarang(int id) {
@@ -64,13 +93,23 @@ public class BarangService implements Subject {
         return null;
     }
 
+    // return a copy of current list for reporting
+    public ArrayList<Barang> getAllBarang() {
+        return new ArrayList<>(listBarang);
+    }
+
     // menambah stok (pabrik atau barang bekas masuk)
     public void updateStok(int id, int tambahBaru, int tambahBekas, int tambahPecah) {
         Barang b = cariBarang(id);
         if (b != null) {
-            b.setStokBaru(b.getStokBaru() + tambahBaru);
-            b.setStokBekas(b.getStokBekas() + tambahBekas);
-            b.setStokPecah(b.getStokPecah() + tambahPecah);
+            int stokBaruTotal = b.getStokBaru() + tambahBaru;
+            int stokBekasTotal = b.getStokBekas() + tambahBekas;
+            int stokPecahTotal = b.getStokPecah() + tambahPecah;
+            
+            b.setStokBaru(Math.max(0, stokBaruTotal));
+            b.setStokBekas(Math.max(0, stokBekasTotal));
+            b.setStokPecah(Math.max(0, stokPecahTotal));
+            
             System.out.println("Stok berhasil diperbarui untuk ID " + id);
             notifyObservers("stok_update", b);
             saveToFile();
@@ -85,6 +124,9 @@ public class BarangService implements Subject {
         if (b != null && b.getStokBaru() >= jumlah) {
             b.setStokBaru(b.getStokBaru() - jumlah);
             notifyObservers("stok_kurangi_baru", b);
+            if (b.getStokBaru() <= LOW_STOCK_THRESHOLD) {
+                notifyObservers("stok_hampir_habis", b);
+            }
             saveToFile();
             return true;
         }
@@ -103,34 +145,100 @@ public class BarangService implements Subject {
         return false;
     }
 
-    // persistence: simple serialization to local file
-    private static final String DATA_FILE = "barang.dat";
+    // persistence: text file
+    private static final String DATA_FILE = "barangdata.txt";
 
-    private synchronized void saveToFile() {
-        try (FileOutputStream fos = new FileOutputStream(DATA_FILE);
-             ObjectOutputStream oos = new ObjectOutputStream(fos)) {
-            oos.writeObject(listBarang);
+    public synchronized void saveToFile() {
+        try (PrintWriter writer = new PrintWriter(new FileWriter(DATA_FILE))) {
+            // Write header
+            writer.println("ID|Nama|Jenis|StokBaru|StokBekas|StokPecah|HargaPerPcs");
+            
+            // Write data
+            for (Barang b : listBarang) {
+                writer.printf("%d|%s|%s|%d|%d|%d|%.2f%n",
+                    b.getId(),
+                    b.getNama(),
+                    b.getJenis(),
+                    b.getStokBaru(),
+                    b.getStokBekas(),
+                    b.getStokPecah(),
+                    b.getHarga()
+                );
+            }
         } catch (IOException e) {
             System.err.println("Gagal menyimpan data barang: " + e.getMessage());
         }
     }
 
-    @SuppressWarnings("unchecked")
+    // Seed 10 default Tutup items if missing, with 100 karung each (1.000 pcs/karung)
+    public synchronized void seedDefaultTutupIfMissing() {
+        String[] names = new String[] {
+                "Tutup Galon Ulir Biru",
+                "Tutup Galon Ulir Merah",
+                "Tutup Galon Ulir Putih",
+                "Tutup Galon Press Seal",
+                "Tutup Galon Anti Bocor (Silicone Seal)",
+                "Tutup Galon Mineral Standar AMDK",
+                "Tutup Galon Food Grade Premium",
+                "Tutup Galon Warna Campur (Mix Color)",
+                "Tutup Galon Kuat & Tebal (Heavy Duty)",
+                "Tutup Galon Ekonomis (Thin Cap)"
+        };
+        double[] hargaPerKarung = new double[] {55000, 57000, 60000, 50000, 70000, 52000, 75000, 48000, 80000, 42000};
+
+        final int PACK_TUTUP = 1000;
+        final int STOK_KARUNG = 100; // 100 karung default
+        final int STOK_UNIT = PACK_TUTUP * STOK_KARUNG; // 100,000 pcs
+
+        for (int i = 0; i < names.length; i++) {
+            String nm = names[i];
+            boolean exists = false;
+            for (Barang b : listBarang) {
+                if (b.getNama().equalsIgnoreCase(nm)) { exists = true; break; }
+            }
+            if (!exists) {
+                double hargaPerPcs = hargaPerKarung[i] / PACK_TUTUP;
+                tambahBarang(nm, "Tutup", STOK_UNIT, hargaPerPcs);
+            }
+        }
+    }
+
     private boolean loadFromFile() {
         File f = new File(DATA_FILE);
         if (!f.exists()) return false;
-        try (FileInputStream fis = new FileInputStream(f);
-             ObjectInputStream ois = new ObjectInputStream(fis)) {
-            Object obj = ois.readObject();
-            if (obj instanceof ArrayList) {
-                this.listBarang = (ArrayList<Barang>) obj;
-                // recalc nextId
-                int maxId = 0;
-                for (Barang b : listBarang) if (b.getId() > maxId) maxId = b.getId();
-                this.nextId = maxId + 1;
-                return true;
+        
+        try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
+            String line;
+            boolean firstLine = true;
+            
+            while ((line = reader.readLine()) != null) {
+                if (firstLine) { // Skip header
+                    firstLine = false;
+                    continue;
+                }
+                
+                String[] parts = line.split("\\|");
+                if (parts.length >= 7) {
+                    int id = Integer.parseInt(parts[0].trim());
+                    String nama = parts[1].trim();
+                    String jenis = parts[2].trim();
+                    int stokBaru = Integer.parseInt(parts[3].trim());
+                    int stokBekas = Integer.parseInt(parts[4].trim());
+                    int stokPecah = Integer.parseInt(parts[5].trim());
+                    double harga = Double.parseDouble(parts[6].trim());
+                    
+                    Barang b = new Barang(id, nama, jenis, stokBaru, harga);
+                    b.setStokBekas(stokBekas);
+                    b.setStokPecah(stokPecah);
+                    listBarang.add(b);
+                    
+                    if (id >= nextId) {
+                        nextId = id + 1;
+                    }
+                }
             }
-        } catch (IOException | ClassNotFoundException e) {
+            return true;
+        } catch (IOException e) {
             System.err.println("Gagal memuat data barang: " + e.getMessage());
         }
         return false;

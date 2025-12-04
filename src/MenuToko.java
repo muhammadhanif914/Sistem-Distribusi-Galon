@@ -15,34 +15,37 @@ public class MenuToko implements Observer {
     public void show() {
         int pilih;
         do {
-            System.out.println("\n=== MENU TOKO ===");
-            System.out.println("1. Buat Pemesanan Barang");
-            System.out.println("2. Cek Status Pesanan");
-            System.out.println("3. Pembayaran (cetak nota)");
-            System.out.println("4. Serahkan Barang Bekas / Pecah");
-            System.out.println("5. Lihat Daftar Barang");
+            System.out.println("\n=== PELANGGAN TOKO - " + username.toUpperCase() + " ===");
+            System.out.println("\n--- TRANSAKSI PEMBELIAN ---");
+            System.out.println("1. Pesan Barang dari Distributor");
+            System.out.println("2. Cek Status Pesanan Saya");
+            System.out.println("3. Bayar Transaksi");
+            System.out.println("\n--- PENYERAHAN BARANG ---");
+            System.out.println("4. Serahkan Barang Bekas/Pecah ke Distributor");
+            System.out.println("\n--- INFORMASI ---");
+            System.out.println("5. Lihat Katalog Barang Tersedia");
             System.out.println("6. Keluar");
             System.out.print("Pilih: ");
             pilih = Integer.parseInt(input.nextLine());
 
             switch (pilih) {
                 case 1:
-                    buatPemesanan();
+                    pesanBarang();
                     break;
                 case 2:
-                    pesananService.tampilkanPesanan();
+                    pesananService.tampilkanPesananUntuk(username);
                     break;
                 case 3:
-                    pembayaran();
+                    bayar();
                     break;
                 case 4:
-                    serahkanBekas();
+                    serahBarang();
                     break;
                 case 5:
-                    barangService.tampilkanBarang();
+                    barangService.tampilkanBarangTersedia();
                     break;
                 case 6:
-                    System.out.println("Keluar Toko...");
+                    System.out.println("Terima kasih telah menggunakan layanan distribusi.");
                     break;
                 default:
                     System.out.println("Pilihan tidak valid.");
@@ -50,28 +53,132 @@ public class MenuToko implements Observer {
         } while (pilih != 6);
     }
 
-    private void buatPemesanan() {
-        System.out.print("Masukkan ID barang: ");
+    private void pesanBarang() {
+        System.out.println("\n=== PEMESANAN BARANG DARI DISTRIBUTOR ===");
+        System.out.println("Katalog barang tersedia:");
+        barangService.tampilkanBarangTersedia();
+        
+        System.out.print("\nMasukkan ID barang yang ingin dipesan (0 untuk batal): ");
         int idBarang = Integer.parseInt(input.nextLine());
-        System.out.print("Jumlah: ");
+        if (idBarang == 0) {
+            System.out.println("❌ Pemesanan dibatalkan.");
+            return;
+        }
+        
+        Barang b = barangService.cariBarang(idBarang);
+        if (b == null) {
+            System.out.println("❌ Barang tidak ditemukan dalam katalog.");
+            return;
+        }
+        
+        System.out.println("\nDetail barang:");
+        System.out.println("Nama: " + b.getNama());
+        System.out.println("Harga: Rp " + b.getHarga() + "/unit");
+        System.out.println("Stok tersedia: " + b.getStokBaru() + " unit");
+        
+        System.out.print("\nJumlah yang ingin dipesan: ");
         int jumlah = Integer.parseInt(input.nextLine());
-        pesananService.buatPesanan(idBarang, jumlah, username);
+        
+        if (jumlah > b.getStokBaru()) {
+            System.out.println("❌ Jumlah melebihi stok tersedia.");
+            return;
+        }
+        
+        double estimasiTotal = b.getHarga() * jumlah;
+        System.out.println("\n💰 Estimasi total: Rp " + estimasiTotal);
+        System.out.print("Konfirmasi pesanan? (y/n): ");
+        String konfirmasi = input.nextLine();
+        
+        if (konfirmasi.equalsIgnoreCase("y")) {
+            Pesanan p = pesananService.buatPesanan(idBarang, jumlah, username);
+            if (p != null) {
+                System.out.println("✅ Pesanan berhasil dikirim ke distributor!");
+                System.out.println("📋 ID Pesanan: " + p.getId());
+                System.out.println("⏳ Status: Menunggu pemrosesan distributor...");
+            }
+        } else {
+            System.out.println("❌ Pesanan dibatalkan.");
+        }
     }
 
-    private void pembayaran() {
-        System.out.print("Masukkan ID pesanan untuk dibayar: ");
+    private void bayar() {
+        System.out.println("\n=== PEMBAYARAN TRANSAKSI ===");
+        pesananService.tampilkanPesananUntuk(username);
+        
+        System.out.print("\nMasukkan ID pesanan yang akan dibayar: ");
         int idPesanan = Integer.parseInt(input.nextLine());
-        pesananService.bayarPesanan(idPesanan);
+        
+        Pesanan p = pesananService.cariPesanan(idPesanan);
+        if (p == null) {
+            System.out.println("❌ Pesanan tidak ditemukan.");
+            return;
+        }
+        
+        if (!p.getPemesan().equals(username)) {
+            System.out.println("❌ Anda tidak berhak membayar pesanan ini.");
+            return;
+        }
+        
+        if (p.getStatus().equals("Pending")) {
+            System.out.println("⏳ Pesanan masih dalam status Pending. Tunggu distributor memproses pesanan.");
+            return;
+        }
+        
+        if (p.getStatus().equals("Selesai")) {
+            System.out.println("✅ Pesanan ini sudah dibayar sebelumnya.");
+            return;
+        }
+        
+        Barang b = barangService.cariBarang(p.getBarangId());
+        if (b != null) {
+            double totalBayar = b.getHarga() * p.getJumlah();
+            System.out.println("\n💰 Total yang harus dibayar: Rp " + totalBayar);
+            System.out.print("Konfirmasi pembayaran? (y/n): ");
+            String konfirmasi = input.nextLine();
+            
+            if (konfirmasi.equalsIgnoreCase("y")) {
+                boolean success = pesananService.bayarPesanan(idPesanan);
+                if (success) {
+                    System.out.println("✅ Pembayaran berhasil! Barang akan segera dikirim.");
+                }
+            } else {
+                System.out.println("❌ Pembayaran dibatalkan.");
+            }
+        }
     }
 
-    private void serahkanBekas() {
-        System.out.print("Masukkan ID barang (jenis bekas) yang diserahkan: ");
+    private void serahBarang() {
+        System.out.println("\n=== PENYERAHAN BARANG BEKAS/PECAH KE DISTRIBUTOR ===");
+        System.out.println("Sebagai pelanggan, Anda dapat menyerahkan barang bekas/pecah untuk daur ulang.");
+        
+        barangService.tampilkanBarang();
+        System.out.print("\nMasukkan ID jenis barang yang diserahkan: ");
         int id = Integer.parseInt(input.nextLine());
-        System.out.print("Jumlah yang diserahkan: ");
-        int jumlah = Integer.parseInt(input.nextLine());
-        // Menambah stok bekas
-        barangService.updateStok(id, 0, jumlah, 0);
-        System.out.println("Terima kasih. Barang bekas telah dicatat.");
+        
+        Barang b = barangService.cariBarang(id);
+        if (b == null) {
+            System.out.println("❌ Jenis barang tidak ditemukan.");
+            return;
+        }
+        
+        System.out.println("\nJenis barang: " + b.getNama() + " (" + b.getJenis() + ")");
+        System.out.print("Jumlah barang bekas yang diserahkan: ");
+        int bekasQty = Integer.parseInt(input.nextLine());
+        System.out.print("Jumlah barang pecah yang diserahkan: ");
+        int pecahQty = Integer.parseInt(input.nextLine());
+        
+        if (bekasQty <= 0 && pecahQty <= 0) {
+            System.out.println("❌ Minimal harus menyerahkan 1 item.");
+            return;
+        }
+        
+        // Penyerahan ke gudang distributor untuk pengelolaan
+        barangService.updateStok(id, 0, bekasQty, pecahQty);
+        
+        System.out.println("\n✅ Penyerahan barang berhasil!");
+        System.out.println("📦 Barang bekas (" + bekasQty + ") dan pecah (" + pecahQty + ") telah diserahkan.");
+        System.out.println("♻️  Distributor akan mengelola untuk dikirim ke pabrik daur ulang.");
+        System.out.println("💚 Terima kasih atas kontribusi Anda dalam program daur ulang!");
     }
     
     @Override
@@ -79,7 +186,7 @@ public class MenuToko implements Observer {
         System.out.println("[Toko] Update: " + event);
         if (data instanceof Barang) {
             Barang b = (Barang) data;
-            System.out.println("  Barang ID " + b.getId() + " | Nama: " + b.getNama() + " | StokBaru: " + b.getStokBaru());
+            System.out.println("  Barang ID " + b.getId() + " | Nama: " + b.getNama() + " | StokBaru: " + b.getStokBaru() + " | Harga: " + b.getHarga());
         } else if (data instanceof Pesanan) {
             Pesanan p = (Pesanan) data;
             System.out.println("  Pesanan ID " + p.getId() + " | Status: " + p.getStatus());

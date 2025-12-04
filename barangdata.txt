@@ -1,0 +1,13 @@
+ID|Nama|Jenis|StokBaru|StokBekas|StokPecah|HargaPerPcs
+1|Tutup Galon Ulir Biru|Tutup|100000|0|0|55.00
+2|Tutup Galon Ulir Merah|Tutup|100000|0|0|57.00
+3|Tutup Galon Ulir Putih|Tutup|100000|0|0|60.00
+4|Tutup Galon Press Seal|Tutup|100000|0|0|50.00
+5|Tutup Galon Anti Bocor (Silicone Seal)|Tutup|100000|0|0|70.00
+6|Tutup Galon Mineral Standar AMDK|Tutup|100000|0|0|52.00
+7|Tutup Galon Food Grade Premium|Tutup|100000|0|0|75.00
+8|Tutup Galon Warna Campur (Mix Color)|Tutup|100000|0|0|48.00
+9|Tutup Galon Kuat & Tebal (Heavy Duty)|Tutup|100000|0|0|80.00
+10|Tutup Galon Ekonomis (Thin Cap)|Tutup|100000|0|0|42.00
+11|Galon 19L Standar|Galon|50|1000|0|80.00
+12|aqua|Galon|1000|1000|0|100.00

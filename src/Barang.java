@@ -8,14 +8,16 @@ public class Barang implements Serializable {
     private int stokBaru;
     private int stokBekas;
     private int stokPecah;
+    private double harga;
 
-    public Barang(int id, String nama, String jenis, int stokBaru, int stokBekas, int stokPecah) {
+    public Barang(int id, String nama, String jenis, int stokBaru, double harga) {
         this.id = id;
         this.nama = nama;
         this.jenis = jenis;
         this.stokBaru = stokBaru;
-        this.stokBekas = stokBekas;
-        this.stokPecah = stokPecah;
+        this.stokBekas = 0;
+        this.stokPecah = 0;
+        this.harga = harga;
     }
 
     public int getId() { return id; }
@@ -24,6 +26,9 @@ public class Barang implements Serializable {
     public int getStokBaru() { return stokBaru; }
     public int getStokBekas() { return stokBekas; }
     public int getStokPecah() { return stokPecah; }
+
+    public double getHarga() { return harga; }
+    public void setHarga(double harga) { this.harga = harga; }
 
     public void setStokBaru(int stokBaru) { this.stokBaru = stokBaru; }
     public void setStokBekas(int stokBekas) { this.stokBekas = stokBekas; }
